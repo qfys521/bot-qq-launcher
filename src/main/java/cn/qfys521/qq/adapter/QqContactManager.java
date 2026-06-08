@@ -26,13 +26,18 @@ public class QqContactManager extends ModuleObjectImpl implements ContactManager
     private final List<MessageEvent> recentMessageEvents = Collections.synchronizedList(new ArrayList<>());
     private final List<SendMessageEvent> recentSentMessageEvents = new ArrayList<>();
     private final Object condition = new Object();
-    private final Bot qqpdBot;
+    private final Starter starter;
     private final GuildIdCompatLayer guildIdCompat;
 
     public QqContactManager(XiaoMingBot xmBot, Starter starter, GuildIdCompatLayer guildIdCompat) {
         super(xmBot);
+        this.starter = starter;
         this.guildIdCompat = guildIdCompat;
-        this.qqpdBot = starter.getBot();
+    }
+
+    /** 延迟获取 Bot（starter.run() 之后才可用） */
+    private Bot getQqpdBot() {
+        return starter != null ? starter.getBot() : null;
     }
 
     // ==================== 消息发送 ====================
@@ -53,8 +58,8 @@ public class QqContactManager extends ModuleObjectImpl implements ContactManager
                 // 群消息
                 if (contact instanceof GroupContact) {
                     String guildId = guildIdCompat.getQqStringId(contact.getCode());
-                    if (guildId != null && qqpdBot != null) {
-                        io.github.kloping.qqbot.entities.qqpd.Guild guild = qqpdBot.getGuild(guildId);
+                    if (guildId != null && getQqpdBot() != null) {
+                        io.github.kloping.qqbot.entities.qqpd.Guild guild = getQqpdBot().getGuild(guildId);
                         if (guild != null) {
                             java.util.List<io.github.kloping.qqbot.entities.qqpd.Channel> channels = guild.channels();
                             if (channels != null && !channels.isEmpty()) {
@@ -87,9 +92,9 @@ public class QqContactManager extends ModuleObjectImpl implements ContactManager
     public Optional<Message> sendGroupMessage(long group, String message, Object... args) {
         String text = getXiaoMingBot().getLanguageManager().formatAdditional(message, x -> null, args);
         String guildId = guildIdCompat.getQqStringId(group);
-        if (guildId != null && qqpdBot != null) {
+        if (guildId != null && getQqpdBot() != null) {
             try {
-                io.github.kloping.qqbot.entities.qqpd.Guild guild = qqpdBot.getGuild(guildId);
+                io.github.kloping.qqbot.entities.qqpd.Guild guild = getQqpdBot().getGuild(guildId);
                 if (guild != null) {
                     java.util.List<io.github.kloping.qqbot.entities.qqpd.Channel> channels = guild.channels();
                     if (channels != null && !channels.isEmpty()) {
