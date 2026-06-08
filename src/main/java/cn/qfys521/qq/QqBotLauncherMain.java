@@ -15,6 +15,12 @@ import org.slf4j.LoggerFactory;
  * 之后每次启动会自动读取配置并连接 QQ 开放平台。
  * </pre>
  *
+ * <h3>管理员注册</h3>
+ * <p>
+ * 启动时不会预设管理员，而是在控制台输出一个一次性注册 Token。
+ * 在 QQ 频道中对 Bot 私信发送 {@code /admin <token>} 即可注册为管理员。
+ * </p>
+ *
  * @author qfys521
  */
 public class QqBotLauncherMain {
@@ -46,14 +52,8 @@ public class QqBotLauncherMain {
         try {
             launcher.start();
 
-            // 设置管理员
-            long adminId = launcher.getBotAccount().getAdminId();
-            if (adminId > 0) {
-                launcher.getXiaoMingBot().getAccountManager()
-                        .createAccount(adminId)
-                        .setAdministrator(true);
-                log.info("管理员账号 {} 已就绪", adminId);
-            }
+            // 启动后初始化：注册管理员监听器 + 生成 Token
+            launcher.postStart();
 
             // 显示兼容层状态
             UserIdCompatLayer compat = launcher.getUserIdCompat();

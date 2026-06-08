@@ -5,6 +5,7 @@ import cn.chuanwise.toolkit.serialize.json.JacksonSerializer;
 import cn.chuanwise.xiaoming.bot.XiaoMingBot;
 import cn.chuanwise.xiaoming.bot.XiaoMingBotImpl;
 import cn.chuanwise.xiaoming.launcher.XiaoMingLauncher;
+import cn.qfys521.qq.compat.AdminRegistrar;
 import cn.qfys521.qq.compat.UserIdCompatLayer;
 import cn.qfys521.qq.config.QqBotAccountInfo;
 import lombok.Getter;
@@ -13,24 +14,23 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
-import java.lang.reflect.InvocationHandler;
-import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.Collections;
-import java.util.Objects;
 import java.util.Scanner;
 
 /**
  * QQ 频道小明启动器。
  * <p>
- * 参考 simple-elder-xiaoming-launcher 的模式，使用 overflow-core 的 BotBuilder 方式构建。
+ * 参考 simple-elder-xiaoming-launcher 的模式构建。
  * </p>
  *
- * <h3>配置流程</h3>
+ * <h3>管理员注册流程</h3>
  * <ol>
- *   <li>读取 bot-config.json → {@link QqBotAccountInfo}</li>
- *   <li>如果配置缺失，进入交互式首次配置</li>
- *   <li>创建 XiaoMingBot 实例并启动</li>
+ *   <li>启动时不预设管理员</li>
+ *   <li>生成一次性注册 Token 并在控制台醒目输出</li>
+ *   <li>用户通过 QQ 频道私信发送 {@code /admin <token>} 注册为管理员</li>
+ *   <li>管理员 ID 持久化到 bot-config.json</li>
+ *   <li>Token 使用后立即失效</li>
  * </ol>
  *
  * @author qfys521
@@ -45,6 +45,7 @@ public class QqBotLauncherImpl implements XiaoMingLauncher {
     private final Scanner scanner = new Scanner(System.in);
     private XiaoMingBot xiaoMingBot;
     private UserIdCompatLayer userIdCompat;
+    private AdminRegistrar adminRegistrar;
 
     /** 从 bot-config.json 加载的账号配置 */
     private QqBotAccountInfo botAccount =
@@ -73,10 +74,10 @@ public class QqBotLauncherImpl implements XiaoMingLauncher {
             return false;
         }
 
-        log.info("加载 QQ 频道机器人配置成功");
+        log.info("QQ 频道机器人配置加载成功");
         log.info("  AppID:  {}", botAccount.getAppid());
-        log.info("  管理员: {}", botAccount.getAdminId());
         log.info("  沙箱:   {}", botAccount.isSandbox() ? "是" : "否");
+        log.info("  已有管理员: {} 位", botAccount.getAdminIds().size());
 
         return initializeBot();
     }
@@ -108,22 +109,14 @@ public class QqBotLauncherImpl implements XiaoMingLauncher {
             botAccount.setSecret(secret);
         }
 
-        // 4. 管理员 QQ 号
-        log.info("请输入管理员 QQ 号:");
-        try {
-            botAccount.setAdminId(Long.parseLong(scanner.nextLine().trim()));
-        } catch (NumberFormatException e) {
-            log.error("无效的 QQ 号，设为默认值 0");
-            botAccount.setAdminId(0L);
-        }
-
-        // 5. 沙箱环境
+        // 4. 沙箱环境
         log.info("是否使用沙箱环境？(y/n，默认 n):");
         botAccount.setSandbox("y".equalsIgnoreCase(scanner.nextLine().trim()));
 
         botAccount.saveOrFail();
         log.info("══════════════════════════════════════");
         log.info("配置已保存到 bot-config.json！");
+        log.info("启动后将在控制台显示管理员注册 Token。");
         log.info("请重新启动机器人。");
         log.info("══════════════════════════════════════");
     }
@@ -138,12 +131,18 @@ public class QqBotLauncherImpl implements XiaoMingLauncher {
                 new File("user-id-mapping.json"),
                 UserIdCompatLayer::new);
 
+        // 初始化管理员注册器
+        adminRegistrar = fileLoader.loadOrSupply(
+                AdminRegistrar.class,
+                new File("admin-registry.json"),
+                AdminRegistrar::new);
+
         // 创建假 Mirai Bot（QQ 频道不需要真实 Mirai）
         long botId;
         try {
             botId = Long.parseLong(botAccount.getAppid());
         } catch (NumberFormatException e) {
-            botId = 2024000000L;  // 无法解析时使用固定 ID
+            botId = 2024000000L;
         }
 
         final long finalBotId = botId;
@@ -179,6 +178,36 @@ public class QqBotLauncherImpl implements XiaoMingLauncher {
         }
     }
 
+    // ==================== 启动后初始化 ====================
+
+    /**
+     * 在 Bot 启动后调用，设置管理员注册监听器并生成 Token。
+     */
+    public void postStart() {
+        // 同步已有管理员到 AccountManager
+        for (Long adminId : adminRegistrar.getAdminIds()) {
+            xiaoMingBot.getAccountManager()
+                    .createAccount(adminId)
+                    .setAdministrator(true);
+        }
+
+        // 生成新的管理员注册 Token（已有管理员时仍可生成，用于新增管理员）
+        if (adminRegistrar.getActiveToken() == null) {
+            adminRegistrar.generateToken();
+        }
+
+        // 注册事件监听器
+        adminRegistrar.registerListener(xiaoMingBot);
+
+        // 输出 Token
+        adminRegistrar.printTokenBanner();
+
+        // 恢复已有管理员的 AccountManager 标记
+        if (adminRegistrar.hasAdmin()) {
+            log.info("已有管理员: {}", adminRegistrar.getAdminIds());
+        }
+    }
+
     // ==================== 生命周期 ====================
 
     @Override
@@ -186,10 +215,13 @@ public class QqBotLauncherImpl implements XiaoMingLauncher {
         if (xiaoMingBot != null) {
             xiaoMingBot.stop();
         }
-        // 保存用户 ID 映射
         if (userIdCompat != null) {
             userIdCompat.saveOrFail();
             log.info("已保存 {} 个用户 ID 映射", userIdCompat.getUserCount());
+        }
+        if (adminRegistrar != null) {
+            adminRegistrar.saveOrFail();
+            log.info("已保存管理员注册信息");
         }
     }
 }

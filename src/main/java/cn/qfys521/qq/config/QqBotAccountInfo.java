@@ -4,6 +4,9 @@ import cn.chuanwise.toolkit.preservable.AbstractPreservable;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
+
 /**
  * QQ 频道机器人账号配置。
  * 配置文件: bot-config.json
@@ -22,8 +25,11 @@ public class QqBotAccountInfo extends AbstractPreservable {
     /** QQ 开放平台 Secret（V2 群聊需要） */
     private String secret;
 
-    /** 管理员 QQ 号（用于小明权限系统） */
-    private long adminId;
+    /**
+     * 已注册的管理员 ID 集合。
+     * 通过 /admin &lt;token&gt; 命令注册，由 AdminRegistrar 管理。
+     */
+    private Set<Long> adminIds = new LinkedHashSet<>();
 
     /** 是否使用沙箱环境 */
     private boolean sandbox;
