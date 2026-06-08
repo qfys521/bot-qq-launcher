@@ -110,7 +110,8 @@ public class QqXiaoMingBotImpl extends XiaoMingBotImpl {
             s.net = Starter.SANDBOX_NET_MAIN;
         }
 
-        s.getConfig().setCode(Intents.PRIVATE_INTENTS.getCode());
+        // 公域+群聊 intents（PUBLIC_GUILD_MESSAGES + GROUP_INTENTS 等）
+        s.getConfig().setCode(Intents.PUBLIC_GROUP_INTENTS.getCode());
 
         if ("webhook".equals(connectMode)) {
             s.getConfig().setWebhookport(webhookPort);
