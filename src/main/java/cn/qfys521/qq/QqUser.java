@@ -8,7 +8,6 @@ import cn.chuanwise.xiaoming.property.PropertyType;
 import cn.chuanwise.xiaoming.recept.ReceptionTask;
 import cn.chuanwise.xiaoming.recept.Receptionist;
 import cn.chuanwise.xiaoming.user.XiaoMingUser;
-import io.github.kloping.qqbot.api.message.MessageReceiveEvent;
 import net.mamoe.mirai.message.data.MessageChain;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,8 +23,7 @@ public class QqUser implements XiaoMingUser<XiaoMingContact<?>> {
     private final QqXiaoMingBotImpl bot;
     private final long internalId;
     private final String qqUserId;
-    private final MessageReceiveEvent lastEvent;
-    private final boolean isDirect;
+    private final Object rawEvent;
     private final Map<PropertyType<?>, Object> properties = new HashMap<>();
     private final Logger logger;
     private final Set<String> tags = new HashSet<>(Set.of("all"));
@@ -33,13 +31,11 @@ public class QqUser implements XiaoMingUser<XiaoMingContact<?>> {
     private ReceptionTask<XiaoMingUser<XiaoMingContact<?>>> receptionTask;
     private InteractorContext interactorContext;
 
-    public QqUser(QqXiaoMingBotImpl bot, long internalId, String qqUserId,
-                  MessageReceiveEvent lastEvent, boolean isDirect) {
+    public QqUser(QqXiaoMingBotImpl bot, long internalId, String qqUserId, Object rawEvent) {
         this.bot = bot;
         this.internalId = internalId;
         this.qqUserId = qqUserId;
-        this.lastEvent = lastEvent;
-        this.isDirect = isDirect;
+        this.rawEvent = rawEvent;
         this.logger = LoggerFactory.getLogger("QqUser-" + internalId);
     }
 
@@ -60,11 +56,20 @@ public class QqUser implements XiaoMingUser<XiaoMingContact<?>> {
     @Override public Optional<Message> sendMessage(String msg, Object... args) {
         String formatted = bot.getLanguageManager().formatAdditional(msg, x -> null, args);
         try {
-            lastEvent.send(formatted);
-        } catch (Exception ignored) {
-            try { lastEvent.getRawMessage().send(formatted); } catch (Exception ignored2) {}
-        }
-        return Optional.of(new QqMessage(bot, formatted, lastEvent));
+            // 通过反射调用 event.send() 或 getRawMessage().send()
+            try {
+                java.lang.reflect.Method sm = rawEvent.getClass().getMethod("send", String.class);
+                sm.invoke(rawEvent, formatted);
+            } catch (NoSuchMethodException e1) {
+                java.lang.reflect.Method grm = rawEvent.getClass().getMethod("getRawMessage");
+                Object rm = grm.invoke(rawEvent);
+                if (rm != null) {
+                    java.lang.reflect.Method sm2 = rm.getClass().getMethod("send", String.class);
+                    sm2.invoke(rm, formatted);
+                }
+            }
+        } catch (Exception ignored) {}
+        return Optional.of(new QqMessage(bot, formatted, rawEvent));
     }
 
     @Override public Optional<Message> sendMessage(MessageChain mc) {

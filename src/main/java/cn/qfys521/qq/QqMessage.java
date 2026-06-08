@@ -2,7 +2,6 @@ package cn.qfys521.qq;
 
 import cn.chuanwise.xiaoming.bot.XiaoMingBot;
 import cn.chuanwise.xiaoming.contact.message.Message;
-import io.github.kloping.qqbot.api.message.MessageReceiveEvent;
 import net.mamoe.mirai.message.data.MessageChain;
 import net.mamoe.mirai.message.data.MessageChainBuilder;
 import net.mamoe.mirai.message.data.PlainText;
@@ -15,10 +14,10 @@ public class QqMessage implements Message {
     private final XiaoMingBot bot;
     private final String content;
     private final long time;
-    private final MessageReceiveEvent rawEvent;
+    private final Object rawEvent;
     private MessageChain messageChain;
 
-    public QqMessage(XiaoMingBot bot, String content, MessageReceiveEvent rawEvent) {
+    public QqMessage(XiaoMingBot bot, String content, Object rawEvent) {
         this.bot = bot;
         this.content = content;
         this.time = System.currentTimeMillis();
@@ -46,5 +45,5 @@ public class QqMessage implements Message {
         return content.length() > 50 ? content.substring(0, 47) + "..." : content;
     }
 
-    public MessageReceiveEvent getRawEvent() { return rawEvent; }
+    public Object getRawEvent() { return rawEvent; }
 }

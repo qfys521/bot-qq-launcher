@@ -2,16 +2,13 @@ package cn.qfys521.qq;
 
 import cn.chuanwise.xiaoming.bot.XiaoMingBot;
 import cn.chuanwise.xiaoming.bot.XiaoMingBotImpl;
-import cn.chuanwise.xiaoming.event.MessageEvent;
 import cn.chuanwise.xiaoming.event.XiaoMingStopEvent;
 import cn.chuanwise.xiaoming.exception.XiaoMingInitializeException;
 import cn.chuanwise.xiaoming.exception.XiaoMingRuntimeException;
 import cn.qfys521.qq.compat.UserIdCompatLayer;
 import io.github.kloping.qqbot.Starter;
 import io.github.kloping.qqbot.api.Intents;
-import io.github.kloping.qqbot.api.message.MessageChannelReceiveEvent;
-import io.github.kloping.qqbot.api.message.MessageDirectReceiveEvent;
-import io.github.kloping.qqbot.api.message.MessageReceiveEvent;
+import io.github.kloping.qqbot.api.message.MessageEvent;
 import io.github.kloping.qqbot.entities.ex.PlainText;
 import io.github.kloping.qqbot.entities.ex.msg.MessageChain;
 import io.github.kloping.qqbot.impl.ListenerHost;
@@ -174,17 +171,9 @@ public class QqXiaoMingBotImpl extends XiaoMingBotImpl {
 
     private class QqEventBridge extends ListenerHost {
 
+        /** 捕获所有 MessageEvent（频道、私信、V2 单聊/群聊等） */
         @ListenerHost.EventReceiver
-        public void onChannel(MessageChannelReceiveEvent e) {
-            handle(e, false);
-        }
-
-        @ListenerHost.EventReceiver
-        public void onDirect(MessageDirectReceiveEvent e) {
-            handle(e, true);
-        }
-
-        private void handle(MessageReceiveEvent event, boolean direct) {
+        public void onMessage(MessageEvent event) {
             try {
                 String content = extractText(event);
                 if (content.isEmpty()) return;
@@ -192,23 +181,48 @@ public class QqXiaoMingBotImpl extends XiaoMingBotImpl {
                 String qqUserId = getSenderId(event);
                 long internalId = userIdCompat.getOrCreateLongId(qqUserId);
 
-                QqUser user = new QqUser(QqXiaoMingBotImpl.this, internalId, qqUserId, event, direct);
-                QqMessage msg = new QqMessage(QqXiaoMingBotImpl.this, content, event);
+                cn.chuanwise.xiaoming.event.MessageEvent msgEvent =
+                        createXmEvent(event, internalId, qqUserId, content);
+                if (msgEvent == null) return;
 
-                MessageEvent msgEvent = new MessageEvent(user, msg);
-                getContactManager().onNextMessageEvent(msgEvent);
-                getStatistician().increaseCallNumber();
-                getScheduler().run(new QqReceptionTask(user, msg));
+                QqXiaoMingBotImpl.this.getContactManager().onNextMessageEvent(msgEvent);
+                QqXiaoMingBotImpl.this.getStatistician().increaseCallNumber();
+                QqXiaoMingBotImpl.this.getScheduler().run(
+                        new QqReceptionTask(msgEvent.getUser(), msgEvent.getMessage()));
 
             } catch (Exception ex) {
                 getLogger().error("处理 QQ 消息时出错", ex);
             }
         }
 
-        private String extractText(MessageReceiveEvent event) {
+        @Override public boolean handleException(Throwable e) {
+            getLogger().error("QQ 事件异常", e);
+            return false;
+        }
+    }
+
+    private cn.chuanwise.xiaoming.event.MessageEvent createXmEvent(
+            Object qqEvent, long internalId, String qqUserId, String content) {
+        QqUser user = new QqUser(this, internalId, qqUserId, qqEvent);
+        QqMessage msg = new QqMessage(this, content, qqEvent);
+        return new cn.chuanwise.xiaoming.event.MessageEvent(user, msg);
+    }
+
+    private String extractText(Object event) {
+        try {
+            // 尝试 getMessage() 获取 MessageChain（V2 事件可能没有）
+            Method gm = null;
             try {
-                // 尝试通过反射获取消息内容
-                Method gm = event.getClass().getMethod("getMessage");
+                gm = event.getClass().getMethod("getMessage");
+            } catch (NoSuchMethodException e) {
+                // V2 事件用 getContent()
+                try {
+                    Method gcm = event.getClass().getMethod("getContent");
+                    Object c = gcm.invoke(event);
+                    return c != null ? c.toString().trim() : "";
+                } catch (NoSuchMethodException e2) { /* fall through */ }
+            }
+            if (gm != null) {
                 Object mc = gm.invoke(event);
                 if (mc instanceof MessageChain) {
                     StringBuilder sb = new StringBuilder();
@@ -218,26 +232,24 @@ public class QqXiaoMingBotImpl extends XiaoMingBotImpl {
                     });
                     return sb.toString().trim();
                 }
-                // fallback
-                return event.getRawMessage() != null ? event.getRawMessage().toString() : "";
-            } catch (Exception ignored) {
-                return "";
+                return mc != null ? mc.toString().trim() : "";
             }
-        }
+        } catch (Exception ignored) {}
+        return "";
+    }
 
-        private String getSenderId(MessageReceiveEvent event) {
-            try {
-                Method m = event.getClass().getMethod("getSenderId");
-                return String.valueOf(m.invoke(event));
-            } catch (Exception e) {
-                return "unknown";
+    private String getSenderId(Object event) {
+        try {
+            // 尝试 getSender() → getId()
+            Method gs = event.getClass().getMethod("getSender");
+            Object sender = gs.invoke(event);
+            if (sender != null) {
+                try { Method gid = sender.getClass().getMethod("getId");
+                      return String.valueOf(gid.invoke(sender)); } catch (Exception e) {}
+                return sender.toString();
             }
-        }
-
-        @Override public boolean handleException(Throwable e) {
-            getLogger().error("QQ 事件异常", e);
-            return false;
-        }
+        } catch (Exception e) {}
+        return "unknown";
     }
 
     // ==================== Misc ====================
