@@ -54,18 +54,43 @@ public class QqUser implements XiaoMingUser<XiaoMingContact<?>> {
     @Override public Optional<Message> sendMessage(String msg, Object... args) {
         String formatted = bot.getLanguageManager().formatAdditional(msg, x -> null, args);
         try {
+            // V2 事件: event.send() 直接可用
             try {
                 java.lang.reflect.Method sm = rawEvent.getClass().getMethod("send", String.class);
                 sm.invoke(rawEvent, formatted);
-            } catch (NoSuchMethodException e1) {
+                return Optional.of(new QqMessage(bot, formatted, rawEvent));
+            } catch (NoSuchMethodException ignored) {}
+
+            // V1 事件: getRawMessage().send()
+            try {
                 java.lang.reflect.Method grm = rawEvent.getClass().getMethod("getRawMessage");
                 Object rm = grm.invoke(rawEvent);
                 if (rm != null) {
                     java.lang.reflect.Method sm2 = rm.getClass().getMethod("send", String.class);
                     sm2.invoke(rm, formatted);
+                    return Optional.of(new QqMessage(bot, formatted, rawEvent));
                 }
-            }
-        } catch (Exception ignored) {}
+            } catch (Exception ignored) {}
+
+            // 最后尝试: 通过 Channel.send()
+            try {
+                java.lang.reflect.Method gm = rawEvent.getClass().getMethod("getMessage");
+                Object msgObj = gm.invoke(rawEvent);
+                if (msgObj != null) {
+                    java.lang.reflect.Method gch = msgObj.getClass().getMethod("getChannel");
+                    Object channel = gch.invoke(msgObj);
+                    if (channel != null) {
+                        java.lang.reflect.Method chs = channel.getClass().getMethod("send", String.class);
+                        chs.invoke(channel, formatted);
+                        return Optional.of(new QqMessage(bot, formatted, rawEvent));
+                    }
+                }
+            } catch (Exception ignored) {}
+
+            bot.getLogger().warn("所有 QQ 回复方法均失败: {}", formatted);
+        } catch (Exception e) {
+            bot.getLogger().error("QQ 回复异常: {}", e.getMessage());
+        }
         return Optional.of(new QqMessage(bot, formatted, rawEvent));
     }
 

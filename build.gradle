@@ -62,7 +62,12 @@ shadowJar {
             'build-by': 'qfys521'
         )
     }
-    // 确保 api 模块的新版 Container（含 isSet()）优先于 WiseToolkit 旧版
-    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     mergeServiceFiles()
+
+    // 确保 api 模块新版 Container（含 isSet()）覆盖依赖 JAR 旧版
+    from(zipTree('../xiaomingbot/api/build/libs/api-5.0.0.jar')) {
+        include 'cn/chuanwise/toolkit/container/Container.class'
+        into('/')
+        duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    }
 }
