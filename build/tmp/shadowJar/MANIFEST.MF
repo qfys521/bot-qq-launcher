@@ -1,8 +1,0 @@
-Manifest-Version: 1.0
-Main-Class: cn.qfys521.qq.QqBotLauncherMain
-Build-JDK-Version: 17
-Build-Version: 5.0.0
-group: cn.qfys521.qq
-build-by: qfys521
-Multi-Release: true
-
