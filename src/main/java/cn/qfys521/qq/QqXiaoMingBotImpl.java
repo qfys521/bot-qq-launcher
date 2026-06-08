@@ -1,47 +1,84 @@
 package cn.qfys521.qq;
 
-import cn.chuanwise.toolkit.preservable.Preservable;
-import cn.chuanwise.toolkit.preservable.loader.FileLoader;
-import cn.chuanwise.toolkit.serialize.Serializer;
 import cn.chuanwise.xiaoming.bot.XiaoMingBot;
 import cn.chuanwise.xiaoming.bot.XiaoMingBotImpl;
+import cn.chuanwise.xiaoming.event.MessageEvent;
 import cn.chuanwise.xiaoming.event.XiaoMingStopEvent;
+import cn.chuanwise.xiaoming.exception.XiaoMingInitializeException;
 import cn.chuanwise.xiaoming.exception.XiaoMingRuntimeException;
-import cn.chuanwise.xiaoming.object.XiaoMingObject;
+import cn.qfys521.qq.compat.UserIdCompatLayer;
+import io.github.kloping.qqbot.Starter;
+import io.github.kloping.qqbot.api.Intents;
+import io.github.kloping.qqbot.api.message.MessageChannelReceiveEvent;
+import io.github.kloping.qqbot.api.message.MessageDirectReceiveEvent;
+import io.github.kloping.qqbot.api.message.MessageReceiveEvent;
+import io.github.kloping.qqbot.entities.ex.PlainText;
+import io.github.kloping.qqbot.entities.ex.msg.MessageChain;
+import io.github.kloping.qqbot.impl.ListenerHost;
 import net.mamoe.mirai.Bot;
 
 import java.io.File;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.util.Objects;
-import java.util.concurrent.TimeUnit;
-import java.util.function.Supplier;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.util.Collections;
 
 /**
  * QQ 频道小明 Bot 实现。
- * 继承 XiaoMingBotImpl，覆盖 start/stop 跳过 Mirai 特有逻辑。
+ * 集成 qqpd-bot-java {@link Starter}，将 QQ 事件桥接到小明交互器系统。
  */
 public class QqXiaoMingBotImpl extends XiaoMingBotImpl {
 
-    public QqXiaoMingBotImpl(Bot fakeBot) {
+    private final String appid;
+    private final String token;
+    private final String secret;
+    private final String connectMode;
+    private final int webhookPort;
+    private final String webhookPath;
+    private final boolean sandbox;
+
+    private Starter starter;
+    private UserIdCompatLayer userIdCompat;
+    private Runnable initCallback;
+
+    public QqXiaoMingBotImpl(Bot fakeBot, String appid, String token, String secret,
+                              String connectMode, int webhookPort, String webhookPath,
+                              boolean sandbox, UserIdCompatLayer userIdCompat) {
         super(fakeBot);
+        this.appid = appid;
+        this.token = token;
+        this.secret = secret;
+        this.connectMode = connectMode;
+        this.webhookPort = webhookPort;
+        this.webhookPath = webhookPath;
+        this.sandbox = sandbox;
+        this.userIdCompat = userIdCompat;
     }
 
     @Override
     public void start() {
         setStatus(Status.ENABLING);
         printBanner();
-        getLogger().info("正在启动 QQ 频道小明……");
+        getLogger().info("正在启动 QQ 频道小明 (appid={}, mode={})...", appid, connectMode);
+
+        // 1. 初始化小明框架
         initQqMode();
+
+        // 2. 创建 QQ 频道连接
+        starter = createStarter();
+        starter.run();
+
+        // 3. 注册事件桥接
+        starter.registerListenerHost(new QqEventBridge());
+
+        getLogger().info("QQ 频道连接已建立 ({} 模式)", "webhook".equals(connectMode) ? "Webhook" : "WebSocket");
         setStatus(Status.ENABLED);
         getLogger().info("QQ 频道小明启动完成！");
     }
 
     @Override
     public synchronized void stop() {
-        if (isDisabled()) {
-            throw new XiaoMingRuntimeException("can not stop a stopped bot");
-        }
+        if (isDisabled()) throw new XiaoMingRuntimeException("can not stop a stopped bot");
+
         XiaoMingStopEvent event = new XiaoMingStopEvent();
         getEventManager().callEvent(event);
         if (event.isCancelled()) return;
@@ -64,10 +101,31 @@ public class QqXiaoMingBotImpl extends XiaoMingBotImpl {
         getLogger().info("QQ 频道小明已关闭");
     }
 
-    /**
-     * QQ 模式初始化。在 start() 中调用，此时 status 为 ENABLING。
-     * 外部可通过此钩子注册内核监听器。
-     */
+    // ==================== Starter ====================
+
+    private Starter createStarter() {
+        Starter s = new Starter(appid, token, secret);
+
+        if (sandbox) {
+            s.net = Starter.SANDBOX_NET_MAIN;
+        }
+
+        s.getConfig().setCode(Intents.PRIVATE_INTENTS.getCode());
+
+        if ("webhook".equals(connectMode)) {
+            s.getConfig().setWebhookport(webhookPort);
+            if (webhookPath != null && !webhookPath.isEmpty()) {
+                s.getConfig().setWebhookpath(webhookPath);
+            }
+            getLogger().info("Webhook 模式: 端口={}, 路径={}", webhookPort,
+                    s.getConfig().getWebhookpath());
+        }
+
+        return s;
+    }
+
+    // ==================== 初始化 ====================
+
     protected void initQqMode() {
         makeDirectories();
         load();
@@ -77,20 +135,10 @@ public class QqXiaoMingBotImpl extends XiaoMingBotImpl {
         } catch (Throwable t) {
             getLogger().error("加载插件时出现异常", t);
         }
-        // 触发初始化回调
-        if (initCallback != null) {
-            initCallback.run();
-        }
+        if (initCallback != null) initCallback.run();
     }
 
-    private Runnable initCallback;
-
-    /** 注册一个在 bot 初始化完成前（status=ENABLING 时）执行的回调 */
-    public void onInit(Runnable callback) {
-        this.initCallback = callback;
-    }
-
-    // ---- 以下为 XiaoMingBotImpl 的 package-private 方法的复制 ----
+    public void onInit(Runnable callback) { this.initCallback = callback; }
 
     void makeDirectories() {
         setConfigurationDirectory(new File(getWorkingDirectory(), "configurations"));
@@ -98,15 +146,12 @@ public class QqXiaoMingBotImpl extends XiaoMingBotImpl {
         setLogDirectory(new File(getWorkingDirectory(), "logs"));
         setPluginDirectory(new File(getWorkingDirectory(), "plugins"));
         setResourceDirectory(new File(getWorkingDirectory(), "resources"));
-
         for (File dir : new File[]{
                 getConfigurationDirectory(), getPluginDirectory(),
                 getResourceDirectory(), getReportDirectory(), getLogDirectory()
         }) {
-            if (!dir.isDirectory() && !dir.mkdirs()) {
-                throw new cn.chuanwise.xiaoming.exception.XiaoMingInitializeException(
-                        "无法创建目录：" + dir.getAbsolutePath());
-            }
+            if (!dir.isDirectory() && !dir.mkdirs())
+                throw new XiaoMingInitializeException("无法创建目录：" + dir.getAbsolutePath());
         }
     }
 
@@ -120,10 +165,83 @@ public class QqXiaoMingBotImpl extends XiaoMingBotImpl {
         im.registerInteractors(new cn.chuanwise.xiaoming.interactor.interactors.ConfigurationInteractors(), null);
         im.registerInteractors(new cn.chuanwise.xiaoming.interactor.interactors.GroupInformationInteractors(), null);
         im.registerInteractors(new cn.chuanwise.xiaoming.interactor.interactors.PermissionInteractors(), null);
-
         getEventManager().registerListeners(getReceptionistManager(), null);
         getEventManager().registerListeners(new cn.chuanwise.xiaoming.listener.CoreListeners(), null);
     }
+
+    // ==================== QQ 事件桥接 ====================
+
+    private class QqEventBridge extends ListenerHost {
+
+        @ListenerHost.EventReceiver
+        public void onChannel(MessageChannelReceiveEvent e) {
+            handle(e, false);
+        }
+
+        @ListenerHost.EventReceiver
+        public void onDirect(MessageDirectReceiveEvent e) {
+            handle(e, true);
+        }
+
+        private void handle(MessageReceiveEvent event, boolean direct) {
+            try {
+                String content = extractText(event);
+                if (content.isEmpty()) return;
+
+                String qqUserId = getSenderId(event);
+                long internalId = userIdCompat.getOrCreateLongId(qqUserId);
+
+                QqUser user = new QqUser(QqXiaoMingBotImpl.this, internalId, qqUserId, event, direct);
+                QqMessage msg = new QqMessage(QqXiaoMingBotImpl.this, content, event);
+
+                MessageEvent msgEvent = new MessageEvent(user, msg);
+                getContactManager().onNextMessageEvent(msgEvent);
+                getStatistician().increaseCallNumber();
+                getScheduler().run(new QqReceptionTask(user, msg));
+
+            } catch (Exception ex) {
+                getLogger().error("处理 QQ 消息时出错", ex);
+            }
+        }
+
+        private String extractText(MessageReceiveEvent event) {
+            try {
+                // 尝试通过反射获取消息内容
+                Method gm = event.getClass().getMethod("getMessage");
+                Object mc = gm.invoke(event);
+                if (mc instanceof MessageChain) {
+                    StringBuilder sb = new StringBuilder();
+                    ((MessageChain) mc).forEach(e -> {
+                        if (e instanceof PlainText) sb.append(e.toString());
+                        else sb.append(e.toString());
+                    });
+                    return sb.toString().trim();
+                }
+                // fallback
+                return event.getRawMessage() != null ? event.getRawMessage().toString() : "";
+            } catch (Exception ignored) {
+                return "";
+            }
+        }
+
+        private String getSenderId(MessageReceiveEvent event) {
+            try {
+                Method m = event.getClass().getMethod("getSenderId");
+                return String.valueOf(m.invoke(event));
+            } catch (Exception e) {
+                return "unknown";
+            }
+        }
+
+        @Override public boolean handleException(Throwable e) {
+            getLogger().error("QQ 事件异常", e);
+            return false;
+        }
+    }
+
+    // ==================== Misc ====================
+
+    public UserIdCompatLayer getUserIdCompat() { return userIdCompat; }
 
     private void printBanner() {
         getLogger().warn("\n" +
@@ -136,7 +254,7 @@ public class QqXiaoMingBotImpl extends XiaoMingBotImpl {
                 "                                             __/ |\n" +
                 "                                            |___/ \n" +
                 "                                        @" + SPONSOR + "\n" +
-                "version: " + XiaoMingBot.VERSION + " (QQ Guild Mode)\n" +
+                "version: " + XiaoMingBot.VERSION + " (QQ Guild)\n" +
                 "github: " + GITHUB + "\n");
     }
 }

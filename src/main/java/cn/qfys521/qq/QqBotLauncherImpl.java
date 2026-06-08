@@ -113,7 +113,26 @@ public class QqBotLauncherImpl implements XiaoMingLauncher {
             botAccount.setSecret(secret);
         }
 
-        // 4. 沙箱环境
+        // 4. 连接方式
+        System.out.print("连接方式 (1=WebSocket [默认], 2=Webhook): ");
+        System.out.flush();
+        String modeChoice = scanner.nextLine().trim();
+        if ("2".equals(modeChoice)) {
+            botAccount.setConnectMode("webhook");
+            System.out.print("Webhook 端口 (默认 8080): ");
+            System.out.flush();
+            String portStr = scanner.nextLine().trim();
+            if (!portStr.isEmpty()) {
+                try { botAccount.setWebhookPort(Integer.parseInt(portStr)); }
+                catch (NumberFormatException e) { botAccount.setWebhookPort(8080); }
+            }
+            System.out.print("Webhook 路径 (默认 /webhook0): ");
+            System.out.flush();
+            String path = scanner.nextLine().trim();
+            if (!path.isEmpty()) botAccount.setWebhookPath(path);
+        }
+
+        // 5. 沙箱环境
         System.out.print("是否使用沙箱环境？(y/n，默认 n): ");
         System.out.flush();
         botAccount.setSandbox("y".equalsIgnoreCase(scanner.nextLine().trim()));
@@ -180,7 +199,12 @@ public class QqBotLauncherImpl implements XiaoMingLauncher {
                 });
 
         try {
-            xiaoMingBot = new QqXiaoMingBotImpl(fakeBot);
+            xiaoMingBot = new QqXiaoMingBotImpl(
+                    fakeBot,
+                    botAccount.getAppid(), botAccount.getToken(), botAccount.getSecret(),
+                    botAccount.getConnectMode(), botAccount.getWebhookPort(),
+                    botAccount.getWebhookPath(), botAccount.isSandbox(),
+                    userIdCompat);
             return true;
         } catch (Exception e) {
             log.error("创建 XiaoMingBot 失败: {}", e.getMessage(), e);

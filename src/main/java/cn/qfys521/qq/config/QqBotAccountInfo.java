@@ -25,10 +25,16 @@ public class QqBotAccountInfo extends AbstractPreservable {
     /** QQ 开放平台 Secret（V2 群聊需要） */
     private String secret;
 
-    /**
-     * 已注册的管理员 ID 集合。
-     * 通过 /admin &lt;token&gt; 命令注册，由 AdminRegistrar 管理。
-     */
+    /** 连接方式: "ws" (WebSocket, 默认) 或 "webhook" */
+    private String connectMode = "ws";
+
+    /** Webhook 模式端口，默认 8080 */
+    private int webhookPort = 8080;
+
+    /** Webhook 模式路径，默认 "/webhook0" */
+    private String webhookPath = "/webhook0";
+
+    /** 已注册的管理员 ID 集合 */
     private Set<Long> adminIds = new LinkedHashSet<>();
 
     /** 是否使用沙箱环境 */
