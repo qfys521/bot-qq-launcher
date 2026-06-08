@@ -132,7 +132,27 @@ public class QqContactManager extends ModuleObjectImpl implements ContactManager
     }
 
     @Override
-    public Optional<MessageEvent> nextMessageEvent(long timeout, java.util.function.Predicate<MessageEvent> filter) {
+    public Optional<MessageEvent> nextMessageEvent(long timeout, java.util.function.Predicate<MessageEvent> filter)
+            throws InterruptedException {
+        long deadline = System.currentTimeMillis() + timeout;
+        int startSize = recentMessageEvents.size();
+        synchronized (condition) {
+            while (System.currentTimeMillis() < deadline) {
+                // 检查从调用以来是否有新事件
+                for (int i = startSize; i < recentMessageEvents.size(); i++) {
+                    MessageEvent e = recentMessageEvents.get(i);
+                    if (filter.test(e)) return Optional.of(e);
+                }
+                long remain = deadline - System.currentTimeMillis();
+                if (remain <= 0) break;
+                condition.wait(Math.min(remain, 500));
+            }
+        }
+        // 最后一次检查
+        for (int i = startSize; i < recentMessageEvents.size(); i++) {
+            MessageEvent e = recentMessageEvents.get(i);
+            if (filter.test(e)) return Optional.of(e);
+        }
         return Optional.empty();
     }
 
