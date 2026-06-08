@@ -3,7 +3,6 @@ package cn.qfys521.qq;
 import cn.chuanwise.toolkit.preservable.loader.FileLoader;
 import cn.chuanwise.toolkit.serialize.json.JacksonSerializer;
 import cn.chuanwise.xiaoming.bot.XiaoMingBot;
-import cn.chuanwise.xiaoming.bot.XiaoMingBotImpl;
 import cn.chuanwise.xiaoming.launcher.XiaoMingLauncher;
 import cn.qfys521.qq.compat.AdminRegistrar;
 import cn.qfys521.qq.compat.UserIdCompatLayer;
@@ -155,13 +154,6 @@ public class QqBotLauncherImpl implements XiaoMingLauncher {
 
         final long finalBotId = botId;
 
-        // 空壳 EventChannel — 不需要真正处理 Mirai 事件
-        final Object fakeEventChannel = Proxy.newProxyInstance(
-                net.mamoe.mirai.event.EventChannel.class.getClassLoader(),
-                new Class<?>[]{net.mamoe.mirai.event.EventChannel.class},
-                (p, m, a) -> null  // registerListenerHost 等全部返回 null
-        );
-
         net.mamoe.mirai.Bot fakeBot = (net.mamoe.mirai.Bot) Proxy.newProxyInstance(
                 net.mamoe.mirai.Bot.class.getClassLoader(),
                 new Class<?>[]{net.mamoe.mirai.Bot.class},
@@ -175,7 +167,7 @@ public class QqBotLauncherImpl implements XiaoMingLauncher {
                         case "getFriend":    return null;
                         case "getGroup":     return null;
                         case "getAsFriend":  return null;
-                        case "getEventChannel": return fakeEventChannel;
+                        case "getEventChannel": return null;
                         case "login":        return null;
                         case "close":        return null;
                         default:
@@ -188,7 +180,7 @@ public class QqBotLauncherImpl implements XiaoMingLauncher {
                 });
 
         try {
-            xiaoMingBot = new XiaoMingBotImpl(fakeBot);
+            xiaoMingBot = new QqXiaoMingBotImpl(fakeBot);
             return true;
         } catch (Exception e) {
             log.error("创建 XiaoMingBot 失败: {}", e.getMessage(), e);
