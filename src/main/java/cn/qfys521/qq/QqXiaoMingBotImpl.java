@@ -74,7 +74,7 @@ public class QqXiaoMingBotImpl extends XiaoMingBotImpl {
 
     @Override
     public synchronized void stop() {
-        if (isDisabled()) throw new XiaoMingRuntimeException("can not stop a stopped bot");
+        if (isDisabled()) return;
 
         XiaoMingStopEvent event = new XiaoMingStopEvent();
         getEventManager().callEvent(event);

@@ -198,13 +198,21 @@ public class QqBotLauncherImpl implements XiaoMingLauncher {
                     }
                 });
 
+        // 将工作目录设为 JAR 所在目录的上级（避免数据存在 build/libs 被 gradle clean 删除）
+        File workingDir = new File(System.getProperty("user.dir"));
+        if (workingDir.getName().equals("libs")) {
+            workingDir = workingDir.getParentFile().getParentFile();
+        }
+
         try {
-            xiaoMingBot = new QqXiaoMingBotImpl(
+            QqXiaoMingBotImpl bot = new QqXiaoMingBotImpl(
                     fakeBot,
                     botAccount.getAppid(), botAccount.getToken(), botAccount.getSecret(),
                     botAccount.getConnectMode(), botAccount.getWebhookPort(),
                     botAccount.getWebhookPath(), botAccount.isSandbox(),
                     userIdCompat);
+            bot.setWorkingDirectory(workingDir);
+            xiaoMingBot = bot;
             return true;
         } catch (Exception e) {
             log.error("创建 XiaoMingBot 失败: {}", e.getMessage(), e);
