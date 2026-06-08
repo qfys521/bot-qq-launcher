@@ -127,6 +127,11 @@ public class QqXiaoMingBotImpl extends XiaoMingBotImpl {
     protected void initQqMode() {
         makeDirectories();
         load();
+
+        // 替换 Mirai 依赖的管理器为 QQ 频道适配器
+        setContactManager(new cn.qfys521.qq.adapter.QqContactManager(this));
+        setAccountManager(new cn.qfys521.qq.adapter.QqAccountManager(this));
+
         registerCoreModules();
         try {
             getPluginManager().initialize();
