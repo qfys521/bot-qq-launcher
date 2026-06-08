@@ -64,7 +64,11 @@ public class QqXiaoMingBotImpl extends XiaoMingBotImpl {
         getLogger().info("QQ 频道小明已关闭");
     }
 
-    private void initQqMode() {
+    /**
+     * QQ 模式初始化。在 start() 中调用，此时 status 为 ENABLING。
+     * 外部可通过此钩子注册内核监听器。
+     */
+    protected void initQqMode() {
         makeDirectories();
         load();
         registerCoreModules();
@@ -73,6 +77,17 @@ public class QqXiaoMingBotImpl extends XiaoMingBotImpl {
         } catch (Throwable t) {
             getLogger().error("加载插件时出现异常", t);
         }
+        // 触发初始化回调
+        if (initCallback != null) {
+            initCallback.run();
+        }
+    }
+
+    private Runnable initCallback;
+
+    /** 注册一个在 bot 初始化完成前（status=ENABLING 时）执行的回调 */
+    public void onInit(Runnable callback) {
+        this.initCallback = callback;
     }
 
     // ---- 以下为 XiaoMingBotImpl 的 package-private 方法的复制 ----

@@ -1,7 +1,6 @@
 package cn.qfys521.qq;
 
 import cn.qfys521.qq.compat.UserIdCompatLayer;
-import org.apache.log4j.BasicConfigurator;
 import org.apache.log4j.ConsoleAppender;
 import org.apache.log4j.Level;
 import org.apache.log4j.Logger;
@@ -23,14 +22,14 @@ public class QqBotLauncherMain {
     private static final org.slf4j.Logger log = LoggerFactory.getLogger("QqBotLauncher");
 
     static {
-        // 强制配置 Log4j 控制台输出
+        // 强制配置 Log4j 控制台输出，先清除已有 appender 避免重复
+        Logger.getRootLogger().removeAllAppenders();
         ConsoleAppender appender = new ConsoleAppender();
         appender.setTarget(ConsoleAppender.SYSTEM_OUT);
-        appender.setLayout(new PatternLayout("[%p] %d{yyyy-MM-dd HH:mm:ss} %c - %m%n"));
+        appender.setLayout(new PatternLayout("[%p] %d{HH:mm:ss} %c - %m%n"));
         appender.setThreshold(Level.INFO);
         appender.activateOptions();
         Logger.getRootLogger().addAppender(appender);
-        Logger.getRootLogger().setLevel(Level.INFO);
     }
 
     public static void main(String[] args) {
@@ -56,9 +55,11 @@ public class QqBotLauncherMain {
         }
 
         try {
+            // 启动前注册管理员监听器（需在 ENABLING 状态）
+            launcher.preStart();
             launcher.start();
 
-            // 启动后初始化：注册管理员监听器 + 生成 Token
+            // 启动后：恢复管理员 + 生成 Token
             launcher.postStart();
 
             // 显示兼容层状态

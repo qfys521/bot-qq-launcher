@@ -191,7 +191,19 @@ public class QqBotLauncherImpl implements XiaoMingLauncher {
     // ==================== 启动后初始化 ====================
 
     /**
-     * 在 Bot 启动后调用，设置管理员注册监听器并生成 Token。
+     * 在 Bot 创建后、start() 之前调用。注册管理员监听器（需在 ENABLING 状态注册）。
+     */
+    public void preStart() {
+        if (xiaoMingBot instanceof QqXiaoMingBotImpl) {
+            ((QqXiaoMingBotImpl) xiaoMingBot).onInit(() -> {
+                adminRegistrar.registerListener(xiaoMingBot);
+                log.info("管理员注册监听器已就绪");
+            });
+        }
+    }
+
+    /**
+     * 在 Bot 启动后调用，恢复管理员、生成 Token。
      */
     public void postStart() {
         // 同步已有管理员到 AccountManager
@@ -201,18 +213,14 @@ public class QqBotLauncherImpl implements XiaoMingLauncher {
                     .setAdministrator(true);
         }
 
-        // 生成新的管理员注册 Token（已有管理员时仍可生成，用于新增管理员）
+        // 生成新的管理员注册 Token
         if (adminRegistrar.getActiveToken() == null) {
             adminRegistrar.generateToken();
         }
 
-        // 注册事件监听器
-        adminRegistrar.registerListener(xiaoMingBot);
-
         // 输出 Token
         adminRegistrar.printTokenBanner();
 
-        // 恢复已有管理员的 AccountManager 标记
         if (adminRegistrar.hasAdmin()) {
             log.info("已有管理员: {}", adminRegistrar.getAdminIds());
         }
@@ -222,7 +230,7 @@ public class QqBotLauncherImpl implements XiaoMingLauncher {
 
     @Override
     public void stop() {
-        if (xiaoMingBot != null) {
+        if (xiaoMingBot != null && !xiaoMingBot.isDisabled()) {
             xiaoMingBot.stop();
         }
         if (userIdCompat != null) {
