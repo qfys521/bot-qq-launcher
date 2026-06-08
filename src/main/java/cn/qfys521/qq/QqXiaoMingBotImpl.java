@@ -132,6 +132,9 @@ public class QqXiaoMingBotImpl extends XiaoMingBotImpl {
         setContactManager(new cn.qfys521.qq.adapter.QqContactManager(this));
         setAccountManager(new cn.qfys521.qq.adapter.QqAccountManager(this));
 
+        // 注册 QQ 回复桥接（小明 SendMessageEvent → QQ API）
+        registerOutgoingBridge();
+
         registerCoreModules();
         try {
             getPluginManager().initialize();
@@ -172,28 +175,67 @@ public class QqXiaoMingBotImpl extends XiaoMingBotImpl {
         getEventManager().registerListeners(new cn.chuanwise.xiaoming.listener.CoreListeners(), null);
     }
 
-    // ==================== QQ 事件桥接 ====================
+    // ==================== QQ → 小明 事件桥接 ====================
 
+    /**
+     * qqpd-bot-java 事件 → 小明 MessageEvent 桥接器。
+     * 支持所有 QQ 消息类型：频道、私信、V2 单聊、V2 群聊。
+     */
     private class QqEventBridge extends ListenerHost {
 
-        /** 捕获所有 MessageEvent（频道、私信、V2 单聊/群聊等） */
+        // -- V1 事件 --
         @ListenerHost.EventReceiver
-        public void onMessage(MessageEvent event) {
+        public void onChannel(io.github.kloping.qqbot.api.message.MessageChannelReceiveEvent e) {
+            dispatch(e);
+        }
+
+        @ListenerHost.EventReceiver
+        public void onDirect(io.github.kloping.qqbot.api.message.MessageDirectReceiveEvent e) {
+            dispatch(e);
+        }
+
+        // -- V2 事件 --
+        @ListenerHost.EventReceiver
+        public void onFriend(io.github.kloping.qqbot.api.v2.FriendMessageEvent e) {
+            dispatch(e);
+        }
+
+        @ListenerHost.EventReceiver
+        public void onGroup(io.github.kloping.qqbot.api.v2.GroupMessageEvent e) {
+            dispatch(e);
+        }
+
+        // -- catch-all --
+        @ListenerHost.EventReceiver
+        public void onAny(MessageEvent e) {
+            // 避免重复：如果已被上面的具体处理器处理过，跳过
+            if (e instanceof io.github.kloping.qqbot.api.message.MessageChannelReceiveEvent
+             || e instanceof io.github.kloping.qqbot.api.message.MessageDirectReceiveEvent
+             || e instanceof io.github.kloping.qqbot.api.v2.FriendMessageEvent
+             || e instanceof io.github.kloping.qqbot.api.v2.GroupMessageEvent) {
+                return;
+            }
+            dispatch(e);
+        }
+
+        private void dispatch(Object qqEvent) {
             try {
-                String content = extractText(event);
+                String content = extractText(qqEvent);
                 if (content.isEmpty()) return;
 
-                String qqUserId = getSenderId(event);
+                String qqUserId = getSenderId(qqEvent);
                 long internalId = userIdCompat.getOrCreateLongId(qqUserId);
 
-                cn.chuanwise.xiaoming.event.MessageEvent msgEvent =
-                        createXmEvent(event, internalId, qqUserId, content);
-                if (msgEvent == null) return;
+                QqUser user = new QqUser(QqXiaoMingBotImpl.this, internalId, qqUserId, qqEvent);
+                QqMessage msg = new QqMessage(QqXiaoMingBotImpl.this, content, qqEvent);
 
-                QqXiaoMingBotImpl.this.getContactManager().onNextMessageEvent(msgEvent);
-                QqXiaoMingBotImpl.this.getStatistician().increaseCallNumber();
-                QqXiaoMingBotImpl.this.getScheduler().run(
-                        new QqReceptionTask(msgEvent.getUser(), msgEvent.getMessage()));
+                cn.chuanwise.xiaoming.event.MessageEvent xmEvent =
+                        new cn.chuanwise.xiaoming.event.MessageEvent(user, msg);
+                xmEvent.setXiaoMingBot(QqXiaoMingBotImpl.this);
+
+                getContactManager().onNextMessageEvent(xmEvent);
+                getStatistician().increaseCallNumber();
+                getScheduler().run(new QqReceptionTask(user, msg));
 
             } catch (Exception ex) {
                 getLogger().error("处理 QQ 消息时出错", ex);
@@ -206,54 +248,78 @@ public class QqXiaoMingBotImpl extends XiaoMingBotImpl {
         }
     }
 
-    private cn.chuanwise.xiaoming.event.MessageEvent createXmEvent(
-            Object qqEvent, long internalId, String qqUserId, String content) {
-        QqUser user = new QqUser(this, internalId, qqUserId, qqEvent);
-        QqMessage msg = new QqMessage(this, content, qqEvent);
-        return new cn.chuanwise.xiaoming.event.MessageEvent(user, msg);
+    // ==================== 小明 → QQ 回复桥接 ====================
+
+    /**
+     * 注册小明内部 SendMessageEvent 监听器，将回复转发到 QQ。
+     */
+    private void registerOutgoingBridge() {
+        getEventManager().registerListener(
+                cn.chuanwise.xiaoming.event.SendMessageEvent.class,
+                cn.chuanwise.xiaoming.listener.ListenerPriority.NORMAL,
+                false,
+                event -> {
+                    try {
+                        if (event.isCancelled()) return;
+                        cn.chuanwise.xiaoming.contact.contact.XiaoMingContact target = event.getTarget();
+                        if (target != null) {
+                            // 标准路径：通过 contact 发送
+                            target.sendMessage(event.getMessageChain());
+                        }
+                    } catch (Exception ignored) {}
+                },
+                null  // kernel listener
+        );
+        getLogger().info("QQ 回复桥接监听器已就绪");
     }
 
-    private String extractText(Object event) {
+    // ==================== 公共工具方法 ====================
+
+    static String extractText(Object event) {
+        // 1. getMessage() → MessageChain → PlainText
         try {
-            // 尝试 getMessage() 获取 MessageChain（V2 事件可能没有）
-            Method gm = null;
-            try {
-                gm = event.getClass().getMethod("getMessage");
-            } catch (NoSuchMethodException e) {
-                // V2 事件用 getContent()
-                try {
-                    Method gcm = event.getClass().getMethod("getContent");
-                    Object c = gcm.invoke(event);
-                    return c != null ? c.toString().trim() : "";
-                } catch (NoSuchMethodException e2) { /* fall through */ }
-            }
-            if (gm != null) {
-                Object mc = gm.invoke(event);
-                if (mc instanceof MessageChain) {
-                    StringBuilder sb = new StringBuilder();
-                    ((MessageChain) mc).forEach(e -> {
-                        if (e instanceof PlainText) sb.append(e.toString());
-                        else sb.append(e.toString());
-                    });
-                    return sb.toString().trim();
+            Method gm = event.getClass().getMethod("getMessage");
+            Object mc = gm.invoke(event);
+            if (mc instanceof MessageChain) {
+                StringBuilder sb = new StringBuilder();
+                for (Object e : (MessageChain) mc) {
+                    sb.append(e.toString());
                 }
-                return mc != null ? mc.toString().trim() : "";
+                return sb.toString().trim();
             }
+            if (mc != null) return mc.toString().trim();
         } catch (Exception ignored) {}
+
+        // 2. getContent() → raw string
+        try {
+            Method gc = event.getClass().getMethod("getContent");
+            Object c = gc.invoke(event);
+            if (c != null) return c.toString().trim();
+        } catch (Exception ignored) {}
+
+        // 3. getRawMessage().toString()
+        try {
+            Method grm = event.getClass().getMethod("getRawMessage");
+            Object rm = grm.invoke(event);
+            if (rm != null) return rm.toString().trim();
+        } catch (Exception ignored) {}
+
         return "";
     }
 
-    private String getSenderId(Object event) {
+    static String getSenderId(Object event) {
         try {
-            // 尝试 getSender() → getId()
             Method gs = event.getClass().getMethod("getSender");
             Object sender = gs.invoke(event);
             if (sender != null) {
-                try { Method gid = sender.getClass().getMethod("getId");
-                      return String.valueOf(gid.invoke(sender)); } catch (Exception e) {}
-                return sender.toString();
+                try {
+                    Method gid = sender.getClass().getMethod("getId");
+                    return String.valueOf(gid.invoke(sender));
+                } catch (Exception e) {
+                    return sender.toString();
+                }
             }
-        } catch (Exception e) {}
+        } catch (Exception ignored) {}
         return "unknown";
     }
 
