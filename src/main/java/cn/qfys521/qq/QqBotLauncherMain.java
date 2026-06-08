@@ -1,7 +1,11 @@
 package cn.qfys521.qq;
 
 import cn.qfys521.qq.compat.UserIdCompatLayer;
-import org.slf4j.Logger;
+import org.apache.log4j.BasicConfigurator;
+import org.apache.log4j.ConsoleAppender;
+import org.apache.log4j.Level;
+import org.apache.log4j.Logger;
+import org.apache.log4j.PatternLayout;
 import org.slf4j.LoggerFactory;
 
 /**
@@ -10,22 +14,22 @@ import org.slf4j.LoggerFactory;
  * <pre>
  * 用法：
  *   java -jar bot-qq-launcher-all.jar
- *
- * 首次启动会进入交互式配置向导，生成 bot-config.json。
- * 之后每次启动会自动读取配置并连接 QQ 开放平台。
  * </pre>
- *
- * <h3>管理员注册</h3>
- * <p>
- * 启动时不会预设管理员，而是在控制台输出一个一次性注册 Token。
- * 在 QQ 频道中对 Bot 私信发送 {@code /admin <token>} 即可注册为管理员。
- * </p>
  *
  * @author qfys521
  */
 public class QqBotLauncherMain {
 
-    private static final Logger log = LoggerFactory.getLogger("QqBotLauncher");
+    private static final org.slf4j.Logger log = LoggerFactory.getLogger("QqBotLauncher");
+
+    static {
+        // 强制配置 Log4j 控制台输出（fat JAR 中 log4j.properties 可能无效）
+        ConsoleAppender appender = new ConsoleAppender();
+        appender.setTarget(ConsoleAppender.SYSTEM_OUT);
+        appender.setLayout(new PatternLayout("[%p] %d{HH:mm:ss} %c - %m%n"));
+        appender.setThreshold(Level.INFO);
+        BasicConfigurator.configure(appender);
+    }
 
     public static void main(String[] args) {
         System.out.println();
