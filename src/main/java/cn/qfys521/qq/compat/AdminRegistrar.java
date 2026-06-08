@@ -202,17 +202,19 @@ public class AdminRegistrar extends AbstractPreservable {
             return;
         }
 
-        LOGGER.warn("╔══════════════════════════════════════════════════╗");
-        LOGGER.warn("║           🔑 管理员注册 Token                    ║");
-        LOGGER.warn("║                                                  ║");
-        LOGGER.warn("║  请在 QQ 频道中对 Bot 私信发送以下命令以        ║");
-        LOGGER.warn("║  注册为管理员：                                  ║");
-        LOGGER.warn("║                                                  ║");
-        LOGGER.warn("║    /admin {}", padRight(activeToken, 42 - 11));
-        LOGGER.warn("║                                                  ║");
-        LOGGER.warn("║  ⚠ 此 Token 仅显示一次，请立即使用！            ║");
-        LOGGER.warn("║  ⚠ 使用后 Token 立即失效                        ║");
-        LOGGER.warn("╚══════════════════════════════════════════════════╝");
+        // 使用 System.out 确保在 fat JAR 中用户一定能看到
+        System.out.println("╔══════════════════════════════════════════════════╗");
+        System.out.println("║           🔑 管理员注册 Token                    ║");
+        System.out.println("║                                                  ║");
+        System.out.println("║  请在 QQ 频道中对 Bot 私信发送以下命令以        ║");
+        System.out.println("║  注册为管理员：                                  ║");
+        System.out.println("║                                                  ║");
+        System.out.println("║    /admin " + activeToken);
+        System.out.println("║                                                  ║");
+        System.out.println("║  ⚠ 此 Token 仅显示一次，请立即使用！            ║");
+        System.out.println("║  ⚠ 使用后 Token 立即失效                        ║");
+        System.out.println("╚══════════════════════════════════════════════════╝");
+        System.out.flush();
     }
 
     private static String padRight(String s, int n) {
