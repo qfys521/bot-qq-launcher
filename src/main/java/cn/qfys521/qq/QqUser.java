@@ -89,6 +89,43 @@ public class QqUser implements XiaoMingUser<XiaoMingContact<?>> {
         return onNextMessage(messages != null ? messages.contentToString() : "");
     }
 
+    /**
+     * 覆盖默认 getAccount()，跳过 Mirai ContactList 查找。
+     * QQ 频道没有 Mirai Contact，直接操作内部 Map 避免触发 Mirai API。
+     */
+    @Override
+    public cn.chuanwise.xiaoming.account.Account getAccount() {
+        cn.chuanwise.xiaoming.account.AccountManager am = bot.getAccountManager();
+        return am.getAccount(getCode()).orElseGet(() -> {
+            // 直接向内部 Map 插入 Account，绕过 createAccount() 中的 Mirai Contact 查找
+            java.util.Map<Long, cn.chuanwise.xiaoming.account.Account> map = am.getAccounts();
+            cn.chuanwise.xiaoming.account.Account a =
+                    new cn.chuanwise.xiaoming.account.Account() {
+                        private long code = getCode();
+                        private String alias;
+                        private boolean admin;
+                        private boolean banned;
+                        private final Set<String> tags = new java.util.concurrent.CopyOnWriteArraySet<>();
+                        @Override public long getCode() { return code; }
+                        @Override public void setCode(long c) { code = c; }
+                        @Override public boolean isAdministrator() { return admin; }
+                        @Override public void setAdministrator(boolean a) { admin = a; }
+                        @Override public boolean isBanned() { return banned; }
+                        @Override public void setBanned(boolean b) { banned = b; }
+                        @Override public String getAlias() { return alias; }
+                        @Override public void setAlias(String a) { alias = a; }
+                        @Override public Set<String> getTags() { return tags; }
+                        @Override public void flush() {}
+                        @Override public boolean addTag(String t) { return tags.add(t); }
+                        @Override public boolean hasTag(String t) { return tags.contains(t); }
+                        @Override public boolean removeTag(String t) { return tags.remove(t); }
+                    };
+            a.flush();
+            map.put(getCode(), a);
+            return a;
+        });
+    }
+
     // Tags
     @Override public Set<String> getTags() { return Collections.unmodifiableSet(tags); }
     @Override public Set<String> getOriginalTags() { return Set.of("all"); }

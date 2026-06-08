@@ -181,8 +181,8 @@ public class QqBotLauncherImpl implements XiaoMingLauncher {
                         case "getId":        return finalBotId;
                         case "isOnline":     return true;
                         case "getNick":      return "QQ频道机器人-" + botAccount.getAppid();
-                        case "getFriends":   return createEmptyList(method.getReturnType());
-                        case "getGroups":    return createEmptyList(method.getReturnType());
+                        case "getFriends":   return null;
+                        case "getGroups":    return null;
                         case "getFriend":    return null;
                         case "getGroup":     return null;
                         case "getAsFriend":  return null;
