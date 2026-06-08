@@ -85,40 +85,48 @@ public class QqBotLauncherImpl implements XiaoMingLauncher {
     // ==================== 首次配置 ====================
 
     private void onFirstInit() {
-        log.warn("╔══════════════════════════════════════════╗");
-        log.warn("║  欢迎使用 QQ 频道小明机器人！            ║");
-        log.warn("║  这是你初次启动，请完成以下配置：        ║");
-        log.warn("╚══════════════════════════════════════════╝");
+        // 使用 System.out 而非 log，确保在 fat JAR 中用户能看到交互提示
+        System.out.println("╔══════════════════════════════════════════╗");
+        System.out.println("║  欢迎使用 QQ 频道小明机器人！            ║");
+        System.out.println("║  这是你初次启动，请完成以下配置：        ║");
+        System.out.println("╚══════════════════════════════════════════╝");
+        System.out.println();
 
         if (botAccount == null) {
             botAccount = new QqBotAccountInfo();
         }
 
         // 1. AppID
-        log.info("请输入 QQ 开放平台 AppID:");
+        System.out.print("请输入 QQ 开放平台 AppID: ");
+        System.out.flush();
         botAccount.setAppid(scanner.nextLine().trim());
 
         // 2. Token
-        log.info("请输入 QQ 开放平台 Token:");
+        System.out.print("请输入 QQ 开放平台 Token: ");
+        System.out.flush();
         botAccount.setToken(scanner.nextLine().trim());
 
         // 3. Secret（可选）
-        log.info("请输入 QQ 开放平台 Secret（V2 群聊需要，直接回车跳过）:");
+        System.out.print("请输入 QQ 开放平台 Secret（V2 群聊需要，直接回车跳过）: ");
+        System.out.flush();
         String secret = scanner.nextLine().trim();
         if (!secret.isEmpty()) {
             botAccount.setSecret(secret);
         }
 
         // 4. 沙箱环境
-        log.info("是否使用沙箱环境？(y/n，默认 n):");
+        System.out.print("是否使用沙箱环境？(y/n，默认 n): ");
+        System.out.flush();
         botAccount.setSandbox("y".equalsIgnoreCase(scanner.nextLine().trim()));
 
         botAccount.saveOrFail();
-        log.info("══════════════════════════════════════");
-        log.info("配置已保存到 bot-config.json！");
-        log.info("启动后将在控制台显示管理员注册 Token。");
-        log.info("请重新启动机器人。");
-        log.info("══════════════════════════════════════");
+
+        System.out.println();
+        System.out.println("══════════════════════════════════════");
+        System.out.println("配置已保存到 bot-config.json！");
+        System.out.println("启动后将在控制台显示管理员注册 Token。");
+        System.out.println("请重新启动机器人。");
+        System.out.println("══════════════════════════════════════");
     }
 
     // ==================== 机器人初始化 ====================
