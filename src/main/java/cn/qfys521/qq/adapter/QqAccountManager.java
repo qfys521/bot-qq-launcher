@@ -4,7 +4,6 @@ import cn.chuanwise.xiaoming.account.Account;
 import cn.chuanwise.xiaoming.account.AccountImpl;
 import cn.chuanwise.xiaoming.account.AccountManagerImpl;
 import cn.chuanwise.xiaoming.bot.XiaoMingBot;
-import cn.chuanwise.util.Maps;
 
 /**
  * QQ 频道账号管理器。
@@ -17,12 +16,29 @@ public class QqAccountManager extends AccountManagerImpl {
         setXiaoMingBot(bot);
     }
 
+    /**
+     * 返回可修改的内部 Map（父类 getAccounts() 返回不可修改视图）。
+     */
+    @Override
+    public java.util.Map<Long, Account> getAccounts() {
+        try {
+            java.lang.reflect.Field f = cn.chuanwise.xiaoming.account.AccountManagerImpl.class
+                    .getDeclaredField("accounts");
+            f.setAccessible(true);
+            return (java.util.Map<Long, Account>) f.get(this);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
     @Override
     public Account createAccount(long code) {
-        return Maps.getOrPutSupply(getAccounts(), code, () -> {
-            AccountImpl account = new AccountImpl();
-            account.setCode(code);
-            return account;
-        });
+        java.util.Map<Long, Account> map = getAccounts();
+        Account existing = map.get(code);
+        if (existing != null) return existing;
+        AccountImpl account = new AccountImpl();
+        account.setCode(code);
+        map.put(code, account);
+        return account;
     }
 }
