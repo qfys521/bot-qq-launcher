@@ -14,16 +14,13 @@ import org.slf4j.LoggerFactory;
 
 import java.util.*;
 
-/**
- * QQ 频道用户实现。
- * 不实现 ConsoleXiaoMingUser，确保消息能正常路由到交互器系统。
- */
 public class QqUser implements XiaoMingUser<XiaoMingContact<?>> {
 
     private final QqXiaoMingBotImpl bot;
     private final long internalId;
     private final String qqUserId;
     private final Object rawEvent;
+    private final cn.qfys521.qq.adapter.QqContact contact;
     private final Map<PropertyType<?>, Object> properties = new HashMap<>();
     private final Logger logger;
     private final Set<String> tags = new HashSet<>(Set.of("all"));
@@ -37,6 +34,7 @@ public class QqUser implements XiaoMingUser<XiaoMingContact<?>> {
         this.qqUserId = qqUserId;
         this.rawEvent = rawEvent;
         this.logger = LoggerFactory.getLogger("QqUser-" + internalId);
+        this.contact = new cn.qfys521.qq.adapter.QqContact(bot, internalId, qqUserId);
     }
 
     @Override public XiaoMingBot getXiaoMingBot() { return bot; }
@@ -44,7 +42,7 @@ public class QqUser implements XiaoMingUser<XiaoMingContact<?>> {
     @Override public Logger getLogger() { return logger; }
     @Override public long getCode() { return internalId; }
     @Override public String getCompleteName() { return "QQ用户(" + qqUserId + ")"; }
-    @Override public XiaoMingContact<?> getContact() { return null; }
+    @Override public XiaoMingContact<?> getContact() { return contact; }
 
     @Override public Receptionist getReceptionist() { return receptionist; }
     @Override public void setReceptionist(Receptionist r) { this.receptionist = r; }
@@ -56,7 +54,6 @@ public class QqUser implements XiaoMingUser<XiaoMingContact<?>> {
     @Override public Optional<Message> sendMessage(String msg, Object... args) {
         String formatted = bot.getLanguageManager().formatAdditional(msg, x -> null, args);
         try {
-            // 通过反射调用 event.send() 或 getRawMessage().send()
             try {
                 java.lang.reflect.Method sm = rawEvent.getClass().getMethod("send", String.class);
                 sm.invoke(rawEvent, formatted);
