@@ -1,0 +1,64 @@
+plugins {
+    id 'java'
+    id 'application'
+    id 'com.gradleup.shadow' version '9.3.0'
+}
+
+group = 'cn.qfys521'
+version = '5.0.0'
+
+application {
+    mainClass = 'cn.qfys521.qq.QqBotLauncherMain'
+}
+
+compileJava {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+    options.compilerArgs += ['-Xlint:-options']
+}
+
+repositories {
+    mavenLocal()
+    mavenCentral()
+    google()
+    maven { url 'https://s01.oss.sonatype.org/content/repositories/snapshots/' }
+    maven { url 'https://oss.sonatype.org/content/repositories/snapshots/' }
+}
+
+dependencies {
+    // xiaomingbot 多模块依赖
+    implementation 'cn.chuanwise.xiaoming:api:5.0.0'
+    implementation 'cn.chuanwise.xiaoming:core:5.0.0'
+
+    // QQ 频道 SDK
+    implementation 'io.github.kloping:bot-qqpd-java:1.5.3-L2'
+
+    // Mirai (api 模块接口需要)
+    implementation 'net.mamoe:mirai-core-api-jvm:2.16.0'
+
+    // 工具库
+    implementation files('../xiaomingbot/libs/WiseToolkit-4.0.1-SNAPSHOT.jar')
+
+    // Lombok
+    compileOnly 'org.projectlombok:lombok:1.18.38'
+    annotationProcessor 'org.projectlombok:lombok:1.18.38'
+
+    // SLF4J
+    implementation 'org.slf4j:slf4j-log4j12:2.0.7'
+
+    // Jackson
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.14.2'
+}
+
+shadowJar {
+    manifest {
+        attributes(
+            'Main-Class': 'cn.qfys521.qq.QqBotLauncherMain',
+            'Build-JDK-Version': '17',
+            'Build-Version': '5.0.0',
+            'group': 'cn.qfys521.qq',
+            'build-by': 'qfys521'
+        )
+    }
+    mergeServiceFiles()
+}
