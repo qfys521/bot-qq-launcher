@@ -30,8 +30,10 @@ dependencies {
     implementation 'cn.chuanwise.xiaoming:api:5.0.0'
     implementation 'cn.chuanwise.xiaoming:core:5.0.0'
 
-    // QQ 频道 SDK
-    implementation 'io.github.kloping:bot-qqpd-java:1.5.3-L2'
+    // QQ 频道 SDK（排除其 slf4j-nop，使用我们的 slf4j-log4j12）
+    implementation('io.github.kloping:bot-qqpd-java:1.5.3-L2') {
+        exclude group: 'org.slf4j', module: 'slf4j-nop'
+    }
 
     // Mirai (api 模块接口需要)
     implementation 'net.mamoe:mirai-core-api-jvm:2.16.0'
