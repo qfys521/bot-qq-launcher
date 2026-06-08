@@ -60,14 +60,16 @@ public class QqXiaoMingBotImpl extends XiaoMingBotImpl {
         printBanner();
         getLogger().info("正在启动 QQ 频道小明 (appid={}, mode={})...", appid, connectMode);
 
-        // 1. 初始化小明框架
+        // 1. 创建 QQ 频道连接（initQqMode 需要 starter）
+        starter = createStarter();
+
+        // 2. 初始化小明框架
         initQqMode();
 
-        // 2. 创建 QQ 频道连接
-        starter = createStarter();
+        // 3. 启动 QQ 连接
         starter.run();
 
-        // 3. 注册事件桥接
+        // 4. 注册事件桥接
         starter.registerListenerHost(new QqEventBridge());
 
         getLogger().info("QQ 频道连接已建立 ({} 模式)", "webhook".equals(connectMode) ? "Webhook" : "WebSocket");
