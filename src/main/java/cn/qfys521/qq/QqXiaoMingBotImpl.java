@@ -238,9 +238,8 @@ public class QqXiaoMingBotImpl extends XiaoMingBotImpl {
                         new cn.chuanwise.xiaoming.event.MessageEvent(user, msg);
                 xmEvent.setXiaoMingBot(QqXiaoMingBotImpl.this);
 
-                getContactManager().onNextMessageEvent(xmEvent);
-                getStatistician().increaseCallNumber();
-                getScheduler().run(new QqReceptionTask(user, msg));
+                // 走完 EventManager 监听器链（AdminRegistrar 等在此处理）
+                getEventManager().callEvent(xmEvent);
 
             } catch (Exception ex) {
                 getLogger().error("处理 QQ 消息时出错", ex);
