@@ -35,11 +35,13 @@ public class QqXiaoMingBotImpl extends XiaoMingBotImpl {
 
     private Starter starter;
     private UserIdCompatLayer userIdCompat;
+    private cn.qfys521.qq.compat.GuildIdCompatLayer guildIdCompat;
     private Runnable initCallback;
 
     public QqXiaoMingBotImpl(Bot fakeBot, String appid, String token, String secret,
                               String connectMode, int webhookPort, String webhookPath,
-                              boolean sandbox, UserIdCompatLayer userIdCompat) {
+                              boolean sandbox, UserIdCompatLayer userIdCompat,
+                              cn.qfys521.qq.compat.GuildIdCompatLayer guildIdCompat) {
         super(fakeBot);
         this.appid = appid;
         this.token = token;
@@ -49,6 +51,7 @@ public class QqXiaoMingBotImpl extends XiaoMingBotImpl {
         this.webhookPath = webhookPath;
         this.sandbox = sandbox;
         this.userIdCompat = userIdCompat;
+        this.guildIdCompat = guildIdCompat;
     }
 
     @Override
@@ -129,7 +132,7 @@ public class QqXiaoMingBotImpl extends XiaoMingBotImpl {
         load();
 
         // 替换 Mirai 依赖的管理器为 QQ 频道适配器
-        setContactManager(new cn.qfys521.qq.adapter.QqContactManager(this));
+        setContactManager(new cn.qfys521.qq.adapter.QqContactManager(this, starter, guildIdCompat));
         setAccountManager(new cn.qfys521.qq.adapter.QqAccountManager(this));
 
         // 注册 QQ 回复桥接（小明 SendMessageEvent → QQ API）

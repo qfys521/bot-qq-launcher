@@ -157,6 +157,12 @@ public class QqBotLauncherImpl implements XiaoMingLauncher {
                 new File("user-id-mapping.json"),
                 UserIdCompatLayer::new);
 
+        // 初始化频道/群组 ID 兼容层
+        cn.qfys521.qq.compat.GuildIdCompatLayer guildIdCompat = fileLoader.loadOrSupply(
+                cn.qfys521.qq.compat.GuildIdCompatLayer.class,
+                new File("guild-id-mapping.json"),
+                cn.qfys521.qq.compat.GuildIdCompatLayer::new);
+
         // 初始化管理员注册器
         adminRegistrar = fileLoader.loadOrSupply(
                 AdminRegistrar.class,
@@ -210,7 +216,7 @@ public class QqBotLauncherImpl implements XiaoMingLauncher {
                     botAccount.getAppid(), botAccount.getToken(), botAccount.getSecret(),
                     botAccount.getConnectMode(), botAccount.getWebhookPort(),
                     botAccount.getWebhookPath(), botAccount.isSandbox(),
-                    userIdCompat);
+                    userIdCompat, guildIdCompat);
             bot.setWorkingDirectory(workingDir);
             xiaoMingBot = bot;
             return true;
