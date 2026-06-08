@@ -85,10 +85,6 @@ public class QqXiaoMingBotImpl extends XiaoMingBotImpl {
         getEventManager().callEvent(event);
         if (event.isCancelled()) return;
 
-        getFileSaver().readyToSave(getAccountManager());
-        getFileSaver().readyToSave(getGroupInformationManager());
-        getFileSaver().readyToSave(getConfiguration());
-        getFileSaver().readyToSave(getStatistician());
         setStatus(Status.DISABLING);
 
         getLogger().info("正在卸载所有插件");
@@ -97,7 +93,6 @@ public class QqXiaoMingBotImpl extends XiaoMingBotImpl {
         } catch (Exception e) {
             getLogger().error("卸载插件时出现异常", e);
         }
-        getStatistician().onClose();
         getScheduler().stopNow();
         setStatus(Status.DISABLED);
         getLogger().info("QQ 频道小明已关闭");
