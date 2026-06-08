@@ -181,8 +181,8 @@ public class QqBotLauncherImpl implements XiaoMingLauncher {
                         case "getId":        return finalBotId;
                         case "isOnline":     return true;
                         case "getNick":      return "QQ频道机器人-" + botAccount.getAppid();
-                        case "getFriends":   return Collections.emptyList();
-                        case "getGroups":    return Collections.emptyList();
+                        case "getFriends":   return createEmptyList(method.getReturnType());
+                        case "getGroups":    return createEmptyList(method.getReturnType());
                         case "getFriend":    return null;
                         case "getGroup":     return null;
                         case "getAsFriend":  return null;
@@ -218,6 +218,35 @@ public class QqBotLauncherImpl implements XiaoMingLauncher {
             log.error("创建 XiaoMingBot 失败: {}", e.getMessage(), e);
             return false;
         }
+    }
+
+    /**
+     * 创建一个实现了目标接口的空列表代理（避免 Mirai ContactList ClassCastException）。
+     */
+    @SuppressWarnings("unchecked")
+    private static <T> T createEmptyList(Class<T> returnType) {
+        return (T) Proxy.newProxyInstance(
+                returnType.getClassLoader(),
+                new Class<?>[]{returnType},
+                (p, m, a) -> {
+                    switch (m.getName()) {
+                        case "size": return 0;
+                        case "isEmpty": return true;
+                        case "iterator": return Collections.emptyIterator();
+                        case "stream": return Collections.emptyList().stream();
+                        case "toArray": return new Object[0];
+                        case "contains": return false;
+                        case "get": return null;
+                        case "hashCode": return 1;
+                        case "toString": return "[]";
+                        default:
+                            Class<?> rt = m.getReturnType();
+                            if (rt == boolean.class) return false;
+                            if (rt == int.class) return 0;
+                            if (rt == long.class) return 0L;
+                            return null;
+                    }
+                });
     }
 
     // ==================== 启动后初始化 ====================

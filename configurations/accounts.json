@@ -1,0 +1,5 @@
+{
+  "accounts" : {
+    "@class" : "java.util.concurrent.ConcurrentHashMap"
+  }
+}
