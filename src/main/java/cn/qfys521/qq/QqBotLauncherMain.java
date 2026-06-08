@@ -23,12 +23,14 @@ public class QqBotLauncherMain {
     private static final org.slf4j.Logger log = LoggerFactory.getLogger("QqBotLauncher");
 
     static {
-        // 强制配置 Log4j 控制台输出（fat JAR 中 log4j.properties 可能无效）
+        // 强制配置 Log4j 控制台输出
         ConsoleAppender appender = new ConsoleAppender();
         appender.setTarget(ConsoleAppender.SYSTEM_OUT);
-        appender.setLayout(new PatternLayout("[%p] %d{HH:mm:ss} %c - %m%n"));
+        appender.setLayout(new PatternLayout("[%p] %d{yyyy-MM-dd HH:mm:ss} %c - %m%n"));
         appender.setThreshold(Level.INFO);
-        BasicConfigurator.configure(appender);
+        appender.activateOptions();
+        Logger.getRootLogger().addAppender(appender);
+        Logger.getRootLogger().setLevel(Level.INFO);
     }
 
     public static void main(String[] args) {

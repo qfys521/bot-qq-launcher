@@ -154,25 +154,35 @@ public class QqBotLauncherImpl implements XiaoMingLauncher {
         }
 
         final long finalBotId = botId;
+
+        // 空壳 EventChannel — 不需要真正处理 Mirai 事件
+        final Object fakeEventChannel = Proxy.newProxyInstance(
+                net.mamoe.mirai.event.EventChannel.class.getClassLoader(),
+                new Class<?>[]{net.mamoe.mirai.event.EventChannel.class},
+                (p, m, a) -> null  // registerListenerHost 等全部返回 null
+        );
+
         net.mamoe.mirai.Bot fakeBot = (net.mamoe.mirai.Bot) Proxy.newProxyInstance(
                 net.mamoe.mirai.Bot.class.getClassLoader(),
                 new Class<?>[]{net.mamoe.mirai.Bot.class},
                 (proxy, method, args) -> {
                     switch (method.getName()) {
-                        case "getId":    return finalBotId;
-                        case "isOnline": return true;
-                        case "getNick":  return "QQ频道机器人-" + botAccount.getAppid();
-                        case "getFriends": return Collections.emptyList();
-                        case "getGroups":  return Collections.emptyList();
-                        case "getFriend":  return null;
-                        case "getGroup":   return null;
-                        case "login":      return null;
-                        case "close":      return null;
+                        case "getId":        return finalBotId;
+                        case "isOnline":     return true;
+                        case "getNick":      return "QQ频道机器人-" + botAccount.getAppid();
+                        case "getFriends":   return Collections.emptyList();
+                        case "getGroups":    return Collections.emptyList();
+                        case "getFriend":    return null;
+                        case "getGroup":     return null;
+                        case "getAsFriend":  return null;
+                        case "getEventChannel": return fakeEventChannel;
+                        case "login":        return null;
+                        case "close":        return null;
                         default:
                             Class<?> rt = method.getReturnType();
                             if (rt == boolean.class) return false;
-                            if (rt == long.class)   return 0L;
-                            if (rt == int.class)    return 0;
+                            if (rt == long.class)    return 0L;
+                            if (rt == int.class)     return 0;
                             return null;
                     }
                 });
