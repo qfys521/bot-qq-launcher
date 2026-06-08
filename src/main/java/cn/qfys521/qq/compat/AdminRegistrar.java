@@ -5,6 +5,8 @@ import cn.chuanwise.xiaoming.bot.XiaoMingBot;
 import cn.chuanwise.xiaoming.contact.message.Message;
 import cn.chuanwise.xiaoming.event.MessageEvent;
 import cn.chuanwise.xiaoming.listener.ListenerPriority;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
 import lombok.Setter;
 import org.slf4j.Logger;
@@ -35,6 +37,7 @@ import java.util.Set;
  */
 @Getter
 @Setter
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class AdminRegistrar extends AbstractPreservable {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("AdminRegistrar");

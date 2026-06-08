@@ -45,7 +45,7 @@ public class QqBotLauncherMain {
         }));
 
         if (!launcher.launch()) {
-            log.warn("启动失败或需要首次配置，请重新运行");
+            System.err.println("❌ 启动失败或需要首次配置，请重新运行");
             System.exit(0);
         }
 

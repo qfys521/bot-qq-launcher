@@ -1,6 +1,8 @@
 package cn.qfys521.qq.compat;
 
 import cn.chuanwise.toolkit.preservable.AbstractPreservable;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.Getter;
 import lombok.Setter;
 import org.slf4j.Logger;
@@ -35,6 +37,7 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 @Getter
 @Setter
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class UserIdCompatLayer extends AbstractPreservable {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("UserIdCompat");
